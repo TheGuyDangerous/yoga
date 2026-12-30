@@ -934,9 +934,7 @@ static float distributeFreeSpaceSecondPass(
         if (yoga::isDefined(flexLine.layout.totalFlexShrinkScaledFactors) &&
             ((!factorsSumBelowOne && shrinkFactorMagnitude < 1e-6f) ||
              flexLine.layout.totalFlexShrinkScaledFactors >= 0)) {
-          childSize = node->hasErrata(Errata::FlexShrinkUsesBorderBox)
-              ? childFlexBasis + flexShrinkScaledFactor
-              : 0.0f;
+          childSize = childFlexBasis + flexShrinkScaledFactor;
         } else {
           childSize = childFlexBasis +
               (flexLine.layout.remainingFreeSpace /
