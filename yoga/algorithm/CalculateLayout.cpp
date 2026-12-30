@@ -906,17 +906,10 @@ static float distributeFreeSpaceSecondPass(
     } else if (
         !startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace < 0) {
-      const float flexShrinkFactor = currentLineChild->resolveFlexShrink();
-      flexShrinkScaledFactor = -flexShrinkFactor *
-          flexBasisForShrink(
-              node,
-              currentLineChild,
-              mainAxis,
-              direction,
-              childFlexBasis,
-              availableInnerWidth);
+      flexShrinkScaledFactor =
+          -currentLineChild->resolveFlexShrink() * childFlexBasis;
       // Is this child able to shrink?
-      if (flexShrinkFactor * childFlexBasis != 0) {
+      if (flexShrinkScaledFactor != 0) {
         float childSize = YGUndefined;
 
         // Use a relative epsilon guard instead of exact equality: after the
@@ -934,9 +927,7 @@ static float distributeFreeSpaceSecondPass(
         if (yoga::isDefined(flexLine.layout.totalFlexShrinkScaledFactors) &&
             ((!factorsSumBelowOne && shrinkFactorMagnitude < 1e-6f) ||
              flexLine.layout.totalFlexShrinkScaledFactors >= 0)) {
-          childSize = node->hasErrata(Errata::FlexShrinkUsesBorderBox)
-              ? childFlexBasis + flexShrinkScaledFactor
-              : 0.0f;
+          childSize = childFlexBasis + flexShrinkScaledFactor;
         } else {
           childSize = childFlexBasis +
               (flexLine.layout.remainingFreeSpace /
