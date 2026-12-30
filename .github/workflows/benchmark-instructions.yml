@@ -16,22 +16,65 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y valgrind
       - name: Build PR
         run: |
-          cmake -S benchmark -B build-head -G Ninja -D CMAKE_BUILD_TYPE=Release
+          cmake -S benchmark -B build-head -G Ninja -D CMAKE_BUILD_TYPE=Release -D CMAKE_CXX_FLAGS="-g -stdlib=libc++"
           cmake --build build-head --target benchmark
       - name: Build base
         run: |
           git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
           git worktree add ../base FETCH_HEAD
-          cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release
+          cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release -D CMAKE_CXX_FLAGS="-g -stdlib=libc++"
           cmake --build build-base --target benchmark
       - name: Where
         run: |
-          for c in chat-mac profile-ios; do
-            for b in base head; do
-              valgrind --tool=callgrind --collect-atstart=no --toggle-collect=YGNodeCalculateLayout --callgrind-out-file=$b.out build-$b/benchmark --repetitions 1 --no-measure-delay benchmark/captures/$c.json > /dev/null 2>&1
-              echo "WHERE $c $b"
-              callgrind_annotate --threshold=100 $b.out | sed 's/ \[.*//' | cut -c1-230 | head -90
-              echo "INCL $c $b"
-              callgrind_annotate --inclusive=yes --threshold=100 $b.out | sed 's/ \[.*//' | cut -c1-230 | head -50
-            done
+          for b in base head; do
+            valgrind --tool=callgrind --dump-line=yes --collect-atstart=no --toggle-collect=YGNodeCalculateLayout --callgrind-out-file=$b.out build-$b/benchmark --repetitions 1 --no-measure-delay benchmark/captures/chat-mac.json > /dev/null 2>&1
           done
+          python3 - <<'PY'
+          import re,collections
+          def lines(f):
+              files={}; cur=None; fn=None; d=collections.Counter(); skip=False
+              for l in open(f):
+                  l=l.rstrip()
+                  m=re.match(r'(fl|fi|fe)=\((\d+)\)(?: (.*))?$',l)
+                  if m:
+                      if m.group(3): files[m.group(2)]=m.group(3)
+                      cur=files.get(m.group(2)); 
+                      if m.group(1)=='fl': base=cur; last=0
+                      continue
+                  m=re.match(r'fn=\((\d+)\)(?: (.*))?$',l)
+                  if m:
+                      if m.group(2): files['fn'+m.group(1)]=m.group(2)
+                      fn=files.get('fn'+m.group(1)); continue
+                  m=re.match(r'(cfi|cfl)=\((\d+)\)(?: (.*))?$',l)
+                  if m:
+                      if m.group(3): files[m.group(2)]=m.group(3)
+                      continue
+                  m=re.match(r'cfn=\((\d+)\)(?: (.*))?$',l)
+                  if m:
+                      if m.group(2): files['fn'+m.group(1)]=m.group(2)
+                      continue
+                  if l.startswith('calls='): skip=True; continue
+                  m=re.match(r'([+\-*]?\d*|\*) (\d+)$',l)
+                  if m:
+                      a=m.group(1)
+                      if a=='*': n=last
+                      elif a[0]=='+': n=last+int(a[1:])
+                      elif a[0]=='-': n=last-int(a[1:])
+                      else: n=int(a)
+                      last=n
+                      if skip: skip=False; continue
+                      d[(cur,n,fn)]+=int(m.group(2))
+              return d
+          import os
+          for b in ('base','head'):
+              d=lines(b+'.out')
+              tot=collections.Counter()
+              for (f,n,fn),v in d.items():
+                  if fn and ('calculateLayoutImpl' in fn or 'calculateFlexLine' in fn): tot[(f,n)]+=v
+              for (f,n),v in sorted(tot.items(),key=lambda x:(str(x[0][0]),x[0][1])):
+                  src=''
+                  try:
+                      src=open(f).read().split('\n')[n-1].strip()
+                  except Exception: pass
+                  print('LINE %s|%s|%d|%d|%s'%(b,os.path.basename(str(f)),n,v,src[:120]))
+          PY
