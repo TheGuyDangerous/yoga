@@ -785,9 +785,10 @@ static float flexStartSize(
 }
 
 // The scaled flex shrink factor of an item (css-flexbox-1 §9.7), negative like
-// the line's total. Zero for an item that is only padding and border, which can
-// still have to reach its automatic minimum. Padding that grew on a relayout
-// can exceed the flex basis.
+// the line's total. It is zero for an item that is only padding and border.
+// Callers must not skip such an item, as its automatic minimum still applies.
+// The flex basis can be smaller than padding and border: a maximum can cut it
+// below them, and a percentage padding can have grown since it was computed.
 #if __has_cpp_attribute(gnu::noinline)
 [[gnu::noinline]]
 #endif
@@ -1273,10 +1274,11 @@ static float distributeFreeSpaceFirstPass(
   // a line that grows, or above its maximum in one that shrinks, so a line can
   // hold violations of both kinds. Freeze only the kind that the sum of the
   // violations selects, and leave the other to the second pass
-  // (css-flexbox-1 §9.7, step 4c and 4d). Under the errata an item normally
-  // starts within its bounds, and every violation is of one kind. A percentage
-  // bound can resolve differently during line collection, though, and a line
-  // that shrinks by content boxes keeps these freezes, so it always checks.
+  // (css-flexbox-1 §9.7, step 4c and 4d). Under FlexFromClampedFlexBasis an
+  // item normally starts within its bounds, and every violation is of one kind.
+  // A percentage bound can resolve differently here than during line
+  // collection, though, and the second pass over a line that shrinks by content
+  // boxes keeps these freezes, so always sum the violations of such a line.
   float totalViolation = 0;
   if (!node->hasErrata(Errata::FlexFromClampedFlexBasis) ||
       flexLine.layout.shrinksByContentBox) {
@@ -1324,7 +1326,8 @@ static float distributeFreeSpaceFirstPass(
     // item's min/max constraints should also trigger in the second pass
     // resulting in the item's size calculation being identical in the
     // first and second passes. Limiting the free space for flex factors that
-    // sum below one breaks this, so mark the item for the second pass.
+    // sum below one breaks this, and so can shrinking by content boxes, which
+    // can leave a total of zero. So mark the item for the second pass.
     deltaFreeSpace += sizes->bounded - sizes->basis;
     currentLineChild->getLayout().setFlexFreeze(
         violation > 0 ? FlexFreeze::AtMinimum : FlexFreeze::AtMaximum);
@@ -1415,9 +1418,10 @@ static bool limitFreeSpaceToFlexFactorSum(
   return true;
 }
 
-// Sum the line's shrink total afresh from the content boxes of the items that
-// can shrink, if one of them has padding or border. Line collection sums it
-// before it is known whether the line shrinks.
+// If an item that can shrink has padding or border in the main axis, mark the
+// line to shrink by content boxes and sum its shrink total afresh from them.
+// Line collection cannot do this, as it does not know yet whether the line
+// shrinks.
 #if __has_cpp_attribute(gnu::noinline)
 [[gnu::noinline]]
 #endif
@@ -1432,6 +1436,15 @@ static void weightShrinkByContentBox(
     const float itemOwnerMainSize,
     const float itemOwnerWidth,
     const float availableInnerWidth) {
+  if (std::none_of(
+          flexLine.itemsInFlow.begin(),
+          flexLine.itemsInFlow.end(),
+          [](const yoga::Node* const child) {
+            return child->style().hasPaddingOrBorder();
+          })) {
+    return;
+  }
+
   float total = 0;
   for (const auto child : flexLine.itemsInFlow) {
     if (child->resolveFlexShrink() > 0 &&
@@ -1553,10 +1566,10 @@ static void resolveFlexibleLength(
   }
 
   // First pass: detect the flex items whose min/max constraints trigger. With
-  // the flex factor sum applied, it divides against one snapshot of the totals:
-  // running totals can freeze an item too early, or leave one free that the
-  // pass froze, and a second pass limited by the sum keeps those freezes. So
-  // does the second pass over a line that shrinks by content boxes.
+  // the flex factor sum applied, or on a line that shrinks by content boxes, it
+  // divides against one snapshot of the totals: running totals can freeze an
+  // item too early, or leave one free that the pass froze, and the second pass
+  // can keep those freezes.
   const bool useRunningTotals =
       node->hasErrata(Errata::FlexFirstPassUsesRunningTotals) &&
       !appliesFlexFactorSum && !flexLine.layout.shrinksByContentBox;

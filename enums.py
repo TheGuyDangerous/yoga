@@ -171,9 +171,10 @@ ENUMS = {
         # including padding and border, where CSS weights them by the inner flex
         # base sizes (css-flexbox-1 §9.7). Set by default on new configs to
         # preserve existing layouts. Clear this bit to leave out padding and
-        # border. Where a line then shrinks an item that has some, the first
-        # pass divides by one snapshot of the line's total, and the second keeps
-        # the items it froze at their bounds.
+        # border. On a line that then shrinks an item with padding or border in
+        # the main axis, the first distribution pass divides by one snapshot of
+        # the line's total, and the second keeps the items that the first froze
+        # at their bounds.
         ("FlexShrinkUsesBorderBox", 1 << 13),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),

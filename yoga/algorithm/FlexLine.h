@@ -37,8 +37,8 @@ struct FlexLineRunningLayout {
   FlexFactorInUse flexFactorInUse{FlexFactorInUse::None};
 
   // Whether the line weights the shrink factors of its items by their content
-  // boxes. Only set when one of these items has padding or border, so that any
-  // other line keeps its layout.
+  // boxes. Only set when an item that can shrink has padding or border in the
+  // main axis, so that any other line keeps its layout.
   bool shrinksByContentBox{false};
 
   // The size of the mainDim for the row after considering size, padding, margin
