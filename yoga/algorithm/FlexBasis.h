@@ -88,6 +88,24 @@ inline bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
   return false;
 }
 
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+inline float contentBoxFlexBasis(
+    const yoga::Node* const child,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const float flexBasis,
+    const float ownerWidth) {
+  return yoga::maxOrDefined(
+      0.0f,
+      flexBasis -
+          paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
+}
+
 inline float flexBasisForShrink(
     const yoga::Node* const node,
     const yoga::Node* const child,
@@ -95,13 +113,9 @@ inline float flexBasisForShrink(
     const Direction direction,
     const float flexBasis,
     const float ownerWidth) {
-  if (node->hasErrata(Errata::FlexShrinkUsesBorderBox)) {
-    return flexBasis;
-  }
-  return yoga::maxOrDefined(
-      0.0f,
-      flexBasis -
-          paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
+  return node->hasErrata(Errata::FlexShrinkUsesBorderBox)
+      ? flexBasis
+      : contentBoxFlexBasis(child, mainAxis, direction, flexBasis, ownerWidth);
 }
 
 inline bool aspectRatioRespectsCrossSize(const yoga::Node* child) {
