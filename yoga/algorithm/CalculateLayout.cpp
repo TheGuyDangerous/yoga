@@ -906,10 +906,17 @@ static float distributeFreeSpaceSecondPass(
     } else if (
         !startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace < 0) {
-      flexShrinkScaledFactor =
-          -currentLineChild->resolveFlexShrink() * childFlexBasis;
+      const float flexShrinkFactor = currentLineChild->resolveFlexShrink();
+      flexShrinkScaledFactor = -flexShrinkFactor *
+          flexBasisForShrink(
+              node,
+              currentLineChild,
+              mainAxis,
+              direction,
+              childFlexBasis,
+              availableInnerWidth);
       // Is this child able to shrink?
-      if (flexShrinkScaledFactor != 0) {
+      if (flexShrinkFactor * childFlexBasis != 0) {
         float childSize = YGUndefined;
 
         // Use a relative epsilon guard instead of exact equality: after the
@@ -927,7 +934,9 @@ static float distributeFreeSpaceSecondPass(
         if (yoga::isDefined(flexLine.layout.totalFlexShrinkScaledFactors) &&
             ((!factorsSumBelowOne && shrinkFactorMagnitude < 1e-6f) ||
              flexLine.layout.totalFlexShrinkScaledFactors >= 0)) {
-          childSize = childFlexBasis + flexShrinkScaledFactor;
+          childSize = node->hasErrata(Errata::FlexShrinkUsesBorderBox)
+              ? childFlexBasis + flexShrinkScaledFactor
+              : 0.0f;
         } else {
           childSize = childFlexBasis +
               (flexLine.layout.remainingFreeSpace /
@@ -1200,9 +1209,16 @@ static float distributeFreeSpaceFirstPass(
         itemOwnerMainSize,
         itemOwnerWidth);
     if (shrinks) {
-      const float flexShrinkScaledFactor = -factor * childFlexBasis;
+      const float flexShrinkScaledFactor = -factor *
+          flexBasisForShrink(
+              node,
+              child,
+              mainAxis,
+              direction,
+              childFlexBasis,
+              availableInnerWidth);
       if (yoga::isUndefined(flexShrinkScaledFactor) ||
-          flexShrinkScaledFactor == 0 ||
+          factor * childFlexBasis == 0 ||
           (skipsEmptyShrinkTotal && totalFlexShrinkScaledFactors == 0)) {
         return std::nullopt;
       }
@@ -1295,7 +1311,13 @@ static float distributeFreeSpaceFirstPass(
     if (shrinks) {
       flexLine.layout.totalFlexShrinkScaledFactors -=
           (-currentLineChild->resolveFlexShrink() *
-           currentLineChild->getLayout().computedFlexBasis.unwrap());
+           flexBasisForShrink(
+               node,
+               currentLineChild,
+               mainAxis,
+               direction,
+               currentLineChild->getLayout().computedFlexBasis.unwrap(),
+               availableInnerWidth));
     } else {
       flexLine.layout.totalFlexGrowFactors -=
           currentLineChild->resolveFlexGrow();
@@ -1318,7 +1340,8 @@ static bool limitFreeSpaceToFlexFactorSum(
     const FlexDirection mainAxis,
     const Direction direction,
     const float itemOwnerMainSize,
-    const float itemOwnerWidth) {
+    const float itemOwnerWidth,
+    const float availableInnerWidth) {
   const FlexFactorInUse flexFactorInUse = flexLine.layout.flexFactorInUse;
   float sum = 0;
   float scaledSum = 0;
@@ -1339,7 +1362,14 @@ static bool limitFreeSpaceToFlexFactorSum(
       if (sum >= 1) {
         return false;
       }
-      scaledSum -= flexFactor * child->getLayout().computedFlexBasis.unwrap();
+      const float shrinkBasis = flexBasisForShrink(
+          node,
+          child,
+          mainAxis,
+          direction,
+          child->getLayout().computedFlexBasis.unwrap(),
+          availableInnerWidth);
+      scaledSum -= flexFactor * shrinkBasis;
     }
   }
   if (sum == 0) {
@@ -1428,7 +1458,8 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth)) {
+          itemOwnerWidth,
+          availableInnerWidth)) {
     factorsSumBelowOne = true;
   }
 
@@ -1464,7 +1495,8 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth)) {
+          itemOwnerWidth,
+          availableInnerWidth)) {
     factorsSumBelowOne = true;
   }
 
@@ -2365,7 +2397,13 @@ std::optional<float> calculateLayoutImpl(
           } else {
             flexLine.layout.totalFlexShrinkScaledFactors -=
                 -child->resolveFlexShrink() *
-                child->getLayout().computedFlexBasis.unwrap();
+                flexBasisForShrink(
+                    node,
+                    child,
+                    mainAxis,
+                    direction,
+                    child->getLayout().computedFlexBasis.unwrap(),
+                    availableInnerWidth);
           }
         }
         const float hypotheticalMainSize = flexStartSize(

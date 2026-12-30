@@ -88,6 +88,22 @@ inline bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
   return false;
 }
 
+inline float flexBasisForShrink(
+    const yoga::Node* const node,
+    const yoga::Node* const child,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const float flexBasis,
+    const float ownerWidth) {
+  if (node->hasErrata(Errata::FlexShrinkUsesBorderBox)) {
+    return flexBasis;
+  }
+  return yoga::maxOrDefined(
+      0.0f,
+      flexBasis -
+          paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
+}
+
 inline bool aspectRatioRespectsCrossSize(const yoga::Node* child) {
   return child->style().aspectRatio().isDefined() &&
       !child->hasErrata(Errata::FlexAspectRatioOverridesCrossSize);

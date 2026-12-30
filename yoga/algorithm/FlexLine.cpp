@@ -114,7 +114,13 @@ FlexLine calculateFlexLine(
       // Unlike the grow factor, the shrink factor is scaled relative to the
       // child dimension.
       totalFlexShrinkScaledFactors += -child->resolveFlexShrink() *
-          child->getLayout().computedFlexBasis.unwrap();
+          flexBasisForShrink(
+              node,
+              child,
+              mainAxis,
+              direction,
+              child->getLayout().computedFlexBasis.unwrap(),
+              availableInnerWidth);
     }
 
     itemsInFlow.push_back(child);
