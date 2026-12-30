@@ -88,6 +88,9 @@ inline bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
   return false;
 }
 
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
 inline float flexBasisForShrink(
     const yoga::Node* const node,
     const yoga::Node* const child,
