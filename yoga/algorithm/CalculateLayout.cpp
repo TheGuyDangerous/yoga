@@ -1209,16 +1209,9 @@ static float distributeFreeSpaceFirstPass(
         itemOwnerMainSize,
         itemOwnerWidth);
     if (shrinks) {
-      const float flexShrinkScaledFactor = -factor *
-          flexBasisForShrink(
-              node,
-              child,
-              mainAxis,
-              direction,
-              childFlexBasis,
-              availableInnerWidth);
+      const float flexShrinkScaledFactor = -factor * childFlexBasis;
       if (yoga::isUndefined(flexShrinkScaledFactor) ||
-          factor * childFlexBasis == 0 ||
+          flexShrinkScaledFactor == 0 ||
           (skipsEmptyShrinkTotal && totalFlexShrinkScaledFactors == 0)) {
         return std::nullopt;
       }
@@ -1311,13 +1304,7 @@ static float distributeFreeSpaceFirstPass(
     if (shrinks) {
       flexLine.layout.totalFlexShrinkScaledFactors -=
           (-currentLineChild->resolveFlexShrink() *
-           flexBasisForShrink(
-               node,
-               currentLineChild,
-               mainAxis,
-               direction,
-               currentLineChild->getLayout().computedFlexBasis.unwrap(),
-               availableInnerWidth));
+           currentLineChild->getLayout().computedFlexBasis.unwrap());
     } else {
       flexLine.layout.totalFlexGrowFactors -=
           currentLineChild->resolveFlexGrow();
