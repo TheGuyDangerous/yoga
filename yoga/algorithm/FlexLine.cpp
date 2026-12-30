@@ -46,6 +46,7 @@ FlexLine calculateFlexLine(
       node->style().computeGapForAxis(mainAxis, availableInnerMainDim);
 
   // Add items to the current line until it's full or we run out of items.
+  const bool usesBorderBox = node->hasErrata(Errata::FlexShrinkUsesBorderBox);
   for (; iterator != childrenEnd; iterator++) {
     auto child = *iterator;
     if (child->style().display() == Display::None ||
@@ -114,13 +115,15 @@ FlexLine calculateFlexLine(
       // Unlike the grow factor, the shrink factor is scaled relative to the
       // child dimension.
       totalFlexShrinkScaledFactors += -child->resolveFlexShrink() *
-          flexBasisForShrink(
-              node,
-              child,
-              mainAxis,
-              direction,
-              child->getLayout().computedFlexBasis.unwrap(),
-              availableInnerWidth);
+          (usesBorderBox
+               ? child->getLayout().computedFlexBasis.unwrap()
+               : flexBasisForShrink(
+                     node,
+                     child,
+                     mainAxis,
+                     direction,
+                     child->getLayout().computedFlexBasis.unwrap(),
+                     availableInnerWidth));
     }
 
     itemsInFlow.push_back(child);
