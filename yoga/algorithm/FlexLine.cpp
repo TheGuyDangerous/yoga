@@ -114,16 +114,26 @@ FlexLine calculateFlexLine(
       // Unlike the grow factor, the shrink factor is scaled relative to the
       // child dimension.
       totalFlexShrinkScaledFactors += -child->resolveFlexShrink() *
-          flexBasisForShrink(
-              node,
-              child,
-              mainAxis,
-              direction,
-              child->getLayout().computedFlexBasis.unwrap(),
-              availableInnerWidth);
+          child->getLayout().computedFlexBasis.unwrap();
     }
 
     itemsInFlow.push_back(child);
+  }
+
+  if (!node->hasErrata(Errata::FlexShrinkUsesBorderBox)) {
+    totalFlexShrinkScaledFactors = 0;
+    for (const auto child : itemsInFlow) {
+      if (child->isNodeFlexible()) {
+        totalFlexShrinkScaledFactors += -child->resolveFlexShrink() *
+            flexBasisForShrink(
+                node,
+                child,
+                mainAxis,
+                direction,
+                child->getLayout().computedFlexBasis.unwrap(),
+                availableInnerWidth);
+      }
+    }
   }
 
   // The total flex factor needs to be floored to 1.
