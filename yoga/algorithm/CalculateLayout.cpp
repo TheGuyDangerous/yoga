@@ -1340,8 +1340,7 @@ static bool limitFreeSpaceToFlexFactorSum(
     const FlexDirection mainAxis,
     const Direction direction,
     const float itemOwnerMainSize,
-    const float itemOwnerWidth,
-    const float availableInnerWidth) {
+    const float itemOwnerWidth) {
   const FlexFactorInUse flexFactorInUse = flexLine.layout.flexFactorInUse;
   float sum = 0;
   float scaledSum = 0;
@@ -1362,14 +1361,7 @@ static bool limitFreeSpaceToFlexFactorSum(
       if (sum >= 1) {
         return false;
       }
-      const float shrinkBasis = flexBasisForShrink(
-          node,
-          child,
-          mainAxis,
-          direction,
-          child->getLayout().computedFlexBasis.unwrap(),
-          availableInnerWidth);
-      scaledSum -= flexFactor * shrinkBasis;
+      scaledSum -= flexFactor * child->getLayout().computedFlexBasis.unwrap();
     }
   }
   if (sum == 0) {
@@ -1458,8 +1450,7 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth,
-          availableInnerWidth)) {
+          itemOwnerWidth)) {
     factorsSumBelowOne = true;
   }
 
@@ -1495,8 +1486,7 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth,
-          availableInnerWidth)) {
+          itemOwnerWidth)) {
     factorsSumBelowOne = true;
   }
 
