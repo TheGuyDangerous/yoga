@@ -95,7 +95,7 @@ inline float flexBasisForShrink(
     const Direction direction,
     const float flexBasis,
     const float ownerWidth) {
-  if (node->hasErrata(Errata::FlexShrinkUsesBorderBox)) {
+  if (node->hasErrata(Errata::FlexShrinkUsesBorderBox)) [[likely]] {
     return flexBasis;
   }
   return yoga::maxOrDefined(
