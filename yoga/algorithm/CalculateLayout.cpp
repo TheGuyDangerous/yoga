@@ -2397,13 +2397,7 @@ std::optional<float> calculateLayoutImpl(
           } else {
             flexLine.layout.totalFlexShrinkScaledFactors -=
                 -child->resolveFlexShrink() *
-                flexBasisForShrink(
-                    node,
-                    child,
-                    mainAxis,
-                    direction,
-                    child->getLayout().computedFlexBasis.unwrap(),
-                    availableInnerWidth);
+                child->getLayout().computedFlexBasis.unwrap();
           }
         }
         const float hypotheticalMainSize = flexStartSize(
